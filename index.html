@@ -563,7 +563,8 @@
   .step[data-step="1"][aria-hidden="false"]{display:grid;grid-template-columns:auto minmax(0,1fr);
    column-gap:28px;align-items:start}
   .step[data-step="1"] > *{grid-column:2}
-  .step[data-step="1"] > .scenebox{grid-column:1;grid-row:1 / span 8;position:sticky;top:20px;margin:0}
+  .step[data-step="1"] > .stage{grid-column:1;grid-row:1 / span 8;position:sticky;top:20px}
+  .stage .scenebox{margin:0}
   /* 사진 비율은 3:4·4:5 — 높이가 화면을 넘지 않도록 너비를 높이에서 거꾸로 잡는다 */
   .scene{width:calc((100vh - 40px) * .75)}
   .sw{grid-template-columns:repeat(auto-fill,minmax(80px,1fr));gap:14px 10px}
@@ -572,6 +573,36 @@
   .gname{font-size:13px}
   .now .l1{font-size:17px}
   .now .l2{font-size:13px}
+ }
+
+ /* 세로 큰 화면(스탠바이미를 세웠을 때) [대표, 2026-12-15] — 쇼룸에서 쓰는 모양이다.
+    위쪽 약 60%: 디자인 단추 + 사진을 **붙박는다**(sticky). 아래: 부위·색칩만 넘어간다.
+    전에는 폰 화면을 그대로 키운 꼴이라, 아래쪽 색을 고르러 내려가면 사진이 화면 밖으로
+    나가 바뀐 이불이 안 보였다. 폰(폭 640px 미만)은 이 규칙을 안 받는다.
+    글씨·칩은 서서 떨어져 보는 거리에 맞춰 키운다. */
+ @media (min-width:640px) and (orientation:portrait){
+  .wrap{max-width:none;padding:0 28px 28px}
+  .stage{position:sticky;top:0;z-index:5;background:var(--bg);padding:18px 0 14px;
+   box-shadow:0 10px 14px -12px rgba(0,0,0,.25)}
+  .stage .scenebox{margin:0}
+  /* 사진 높이를 화면의 58% 로 묶는다. 사진 비율이 3:4·4:5 라 너비를 높이에서 거꾸로 잡는다 */
+  .scene{width:calc(58vh * .75);max-width:100%;margin:0 auto}
+  .dpick{margin-bottom:14px}
+  .dpick button{font-size:17px;padding:13px 8px}
+  /* 부위 단추도 사진 바로 밑에 붙박는다. 아래쪽 색을 고르다가 「매트리스커버」로 바꾸려고
+     맨 위까지 다시 올라갈 일이 없게. 사진 덩어리 높이(--stageH)는 스크립트가 잰다. */
+  .parts{position:sticky;top:var(--stageH, 0px);z-index:4;background:var(--bg);
+   margin:0;padding:12px 0;box-shadow:0 10px 14px -12px rgba(0,0,0,.25)}
+  .stage{box-shadow:none}
+  .part{font-size:16px;padding:10px 16px}
+  .now .big{width:44px;height:44px}
+  .now .l1{font-size:22px}
+  .now .l2{font-size:15px}
+  .disc{font-size:13px}
+  .sw{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:18px 12px}
+  .sw button .n{font-size:18px}
+  .sw button .s{font-size:14px}
+  .gname{font-size:15px;margin:22px 0 10px}
  }
 </style>
 </head><body>
@@ -645,7 +676,9 @@
     <span><b id="dnowT"></b> · <span id="dnowD"></span></span>
     <button type="button" id="dchg">디자인 바꾸기</button>
   </div>
-  <!-- 쇼룸판 — 표지 대신 여기서 디자인을 바로 바꾼다 -->
+  <!-- 쇼룸판 — 디자인 단추와 사진을 한 덩어리(.stage)로 묶는다. 세로 화면에서는 이 덩어리를
+       위에 붙박아 두고 아래 색칩만 넘긴다 — 어느 색을 눌러도 바뀐 사진이 늘 보인다. -->
+  <div class="stage">
   <div class="dpick">
     <button type="button" data-design="plain" aria-pressed="false">같은 컬러</button>
     <button type="button" data-design="both" aria-pressed="false">다른 컬러</button>
@@ -685,6 +718,7 @@
       <div class="layer" data-part="wPillowB" data-mask="assets/mask_wPillowB.png?v=e5a075c2" style="background-color:#f5f4ef"></div>
     </div>
   </div>
+  </div><!-- /.stage -->
   <!-- 「베개커버도 앞뒤를 다르게」 체크칸은 없앴다 [대표, 2026-08-07].
        「다른 컬러」를 고르셨으면 베개커버도 **무조건 양면**이다. 물을 것이 없어졌다.
        되살리려면 이 자리에 체크칸을 두고 pilTwo() 를 그 값에 다시 묶으면 된다. -->
@@ -2031,10 +2065,20 @@ function renderOrder(){
 function markPick(){
   $$('.dpick button').forEach(b => b.setAttribute('aria-pressed', b.dataset.design === design));
 }
-$$('.dpick button').forEach(b => b.onclick = () => { setDesign(b.dataset.design); markPick(); });
+$$('.dpick button').forEach(b => b.onclick = () => { setDesign(b.dataset.design); markPick(); syncStageH(); });
+// 세로 화면에서 부위 단추가 사진 덩어리 바로 밑에 붙도록 그 높이를 잰다.
+// 디자인마다 사진 비율이 달라(3:4·4:5) 바꿀 때마다 다시 잰다.
+function syncStageH(){
+  const s = $('.stage');
+  if (s) document.documentElement.style.setProperty('--stageH', s.offsetHeight + 'px');
+}
+addEventListener('resize', syncStageH);
+addEventListener('load', syncStageH);
+try { document.fonts.ready.then(syncStageH); } catch(_) {}
 syncDesign();
 markPick();
 goto(1);
+syncStageH();
 // 뒤로가기를 눌러도 표지로 나가지 않게 늘 ② 에 둔다.
 try { history.replaceState({ step:1 }, ''); } catch(_) {}
 </script>
