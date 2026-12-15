@@ -1,0 +1,4 @@
+# 저장소에는 빌드 결과물(index.html, assets/)만 올린다.
+# src/ 에는 원단번호.json 원본이 있다 — 절대 올리지 말 것.
+src/
+node_modules/
